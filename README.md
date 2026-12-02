@@ -111,9 +111,6 @@ FreeDownloadManager/
 │   │   ├── video_downloader.py  # Video indirme
 │   │   ├── supported_sites.py   # Desteklenen siteler
 │   │   └── ffmpeg_wrapper.py    # FFmpeg sarmalayıcı
-│   ├── browser_extension/       # Tarayıcı entegrasyonu
-│   │   ├── native_host.py       # Native Messaging Host
-│   │   └── host_installer.py    # Tarayıcı kurulumu
 │   ├── ui/                      # Kullanıcı arayüzü
 │   │   ├── main_window.py       # Ana pencere
 │   │   ├── add_download_dialog.py
@@ -124,15 +121,6 @@ FreeDownloadManager/
 │       ├── config.py            # Yapılandırma yöneticisi
 │       ├── helpers.py           # Yardımcı fonksiyonlar
 │       └── logger.py            # Loglama
-├── extensions/
-│   ├── chrome/                  # Chrome uzantısı (MV3)
-│   │   ├── manifest.json
-│   │   ├── background.js
-│   │   ├── content.js
-│   │   ├── popup.html
-│   │   └── popup.js
-│   └── firefox/                 # Firefox uzantısı
-│       └── manifest.json
 ├── assets/                      # Simgeler ve görseller
 └── downloads/                   # Varsayılan indirme dizini
 ```

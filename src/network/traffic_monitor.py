@@ -75,7 +75,7 @@ class DetectedDownload:
         browser extension.
     source:
         Human-readable string describing where the URL came from, e.g.
-        ``"clipboard"`` or ``"browser_extension"``.
+        ``"clipboard"`` or ``"api"``.
     detected_at:
         Unix timestamp (float) of the moment the URL was first detected.
     extension:
@@ -94,7 +94,7 @@ class DetectedDownload:
 # ---------------------------------------------------------------------------
 
 class TrafficMonitor:
-    """Monitors clipboard and browser-extension submissions for downloadable URLs.
+    """Monitors clipboard and API submissions for downloadable URLs.
 
     Usage
     -----
@@ -163,8 +163,8 @@ class TrafficMonitor:
         self._callbacks.append(callback)
         logger.debug("Registered download-detected callback: %s", callback)
 
-    def submit_url(self, url: str, source: str = "browser_extension") -> bool:
-        """Manually submit a URL for processing (e.g. from a browser extension).
+    def submit_url(self, url: str, source: str = "api") -> bool:
+        """Manually submit a URL for processing (e.g. from an external API).
 
         Parameters
         ----------
@@ -172,7 +172,7 @@ class TrafficMonitor:
             The URL to evaluate.
         source:
             Label describing the submission origin.  Defaults to
-            ``"browser_extension"``.
+            ``"api"``.
 
         Returns
         -------

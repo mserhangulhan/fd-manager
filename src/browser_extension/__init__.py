@@ -1,1 +1,0 @@
-# src/browser_extension

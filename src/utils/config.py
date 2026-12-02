@@ -8,8 +8,8 @@ Features
 * Singleton pattern — access via ``ConfigManager.get_instance()`` or ``Config()``.
 * Backed by ``config/settings.json``.
 * Embedded default configuration covering all categories:
-  ``general``, ``downloads``, ``network``, ``browser_integration``,
-  ``video``, ``ui``, and ``scheduler``.
+  ``general``, ``downloads``, ``network``, ``video``, ``ui``,
+  ``scheduler``, and ``smart_resume``.
 * Deep merge of user overrides on top of defaults.
 * Dot-notation access: ``cfg.get("downloads.speed_limit")``,
   ``cfg.set("network.proxy.enabled", True)``.
@@ -45,6 +45,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "notification_on_error": True,
         "play_sound_on_complete": False,
         "sound_file": "",
+        "clipboard_monitor_enabled": True,
     },
     "downloads": {
         "default_save_path": str(Path.home() / "Downloads"),
@@ -87,23 +88,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "password": "",
             "use_system_proxy": True,
         },
-    },
-    "browser_integration": {
-        "native_messaging_host_enabled": True,
-        "clipboard_monitor_enabled": True,
-        "clipboard_poll_interval_seconds": 0.5,
-        "capture_file_extensions": [
-            "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso", "dmg",
-            "exe", "msi", "deb", "apk",
-            "mp4", "mkv", "avi", "mov", "flv", "webm",
-            "mp3", "flac", "wav", "aac", "ogg",
-            "pdf", "epub", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
-        ],
-        "excluded_url_patterns": [
-            "*tracker*",
-            "*.google.com/recaptcha/*",
-            "*.cloudflare.com/*",
-        ],
     },
     "video": {
         "enable_video_sniffer": True,

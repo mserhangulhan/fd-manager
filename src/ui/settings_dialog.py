@@ -109,7 +109,6 @@ class SettingsDialog(ctk.CTkToplevel):
         self._ffmpeg_path_var   = tk.StringVar(value=getattr(config, "ffmpeg_path", "ffmpeg"))
         self._embed_meta_var    = tk.BooleanVar(value=getattr(config, "embed_metadata", True))
         self._embed_thumb_var   = tk.BooleanVar(value=getattr(config, "embed_thumbnail", False))
-        self._browser_int_var   = tk.BooleanVar(value=getattr(config, "browser_integration", True))
         self._excl_patterns_var = tk.StringVar(value=getattr(config, "exclusion_patterns", "*.tmp\n*.part"))
 
         self._ext_vars: dict[str, tk.BooleanVar] = {}
@@ -749,7 +748,7 @@ class SettingsDialog(ctk.CTkToplevel):
                      font=ctk.CTkFont(size=13)).pack()
         ctk.CTkLabel(inner,
                      text="Fast, multi-segment, open-source download manager\n"
-                          "with browser integration and video support.",
+                          "with video download support.",
                      font=ctk.CTkFont(size=12),
                      text_color=("gray30", "gray70"),
                      justify="center").pack(pady=(8, 4))
@@ -870,9 +869,6 @@ class SettingsDialog(ctk.CTkToplevel):
             cfg.set("video.embed_subtitles", self._sub_embed_var.get())
             cfg.set("video.save_subtitles_separate", self._sub_separate_var.get())
             cfg.set("video.subtitle_languages", [c for c, v in self._sub_vars2.items() if v.get()])
-
-        # Browser
-        cfg.browser_integration = self._browser_int_var.get()
 
         # Smart Resume - save to new config structure
         if hasattr(cfg, "set"):

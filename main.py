@@ -7,18 +7,16 @@ downloading and video capture support for YouTube and 1000+ sites.
 
 Architecture (mirrors IDM's layered design):
   Layer 1 - UI:              customtkinter GUI + system tray
-  Layer 2 - Browser:         Chrome/Firefox extensions + Native Messaging Host
-  Layer 3 - Network:         Traffic monitor, clipboard watcher, URL resolver
-  Layer 4 - Core Engine:     Multi-segment async download engine (aiohttp)
-  Layer 5 - Video:           yt-dlp integration + FFmpeg wrapper
-  Layer 6 - Crypto/SSL:      Python ssl + certifi (HTTPS support)
+  Layer 2 - Network:         Traffic monitor, clipboard watcher, URL resolver
+  Layer 3 - Core Engine:     Multi-segment async download engine (aiohttp)
+  Layer 4 - Video:           yt-dlp integration + FFmpeg wrapper
+  Layer 5 - Crypto/SSL:      Python ssl + certifi (HTTPS support)
 
 Usage:
   python main.py              - Launch GUI
   python main.py --url URL    - Download a URL directly
   python main.py --video URL  - Download video from URL
   python main.py --daemon     - Run as background service only
-  python main.py --install    - Install browser extensions & native host
 """
 
 import sys
@@ -56,14 +54,6 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--daemon", action="store_true",
         help="Run as background service without GUI"
-    )
-    parser.add_argument(
-        "--install", action="store_true",
-        help="Install browser extensions and native messaging host"
-    )
-    parser.add_argument(
-        "--uninstall", action="store_true",
-        help="Uninstall browser integration"
     )
     parser.add_argument(
         "--portable", action="store_true",
@@ -180,42 +170,6 @@ async def download_video_cli(url: str, config: ConfigManager, args: argparse.Nam
     print(f"{'─' * 60}\n")
 
 
-async def install_browser_integration(config: ConfigManager):
-    """Install browser extensions and native messaging host."""
-    from src.browser_extension.host_installer import HostInstaller
-
-    print(f"\n🔧 Installing browser integration...")
-    installer = HostInstaller(config)
-
-    # Install native messaging host
-    installer.install_chrome_host()
-    print(f"  ✅ Chrome native messaging host installed")
-
-    installer.install_firefox_host()
-    print(f"  ✅ Firefox native messaging host installed")
-
-    print(f"\n  📋 To complete installation:")
-    print(f"     1. Open Chrome → chrome://extensions")
-    print(f"     2. Enable 'Developer mode'")
-    print(f"     3. Click 'Load unpacked' → select: {PROJECT_ROOT / 'extensions' / 'chrome'}")
-    print(f"\n     For Firefox:")
-    print(f"     1. Open Firefox → about:debugging")
-    print(f"     2. Click 'This Firefox' → 'Load Temporary Add-on'")
-    print(f"     3. Select: {PROJECT_ROOT / 'extensions' / 'firefox' / 'manifest.json'}")
-    print()
-
-
-async def uninstall_browser_integration(config: ConfigManager):
-    """Uninstall browser integration."""
-    from src.browser_extension.host_installer import HostInstaller
-
-    print(f"\n🔧 Uninstalling browser integration...")
-    installer = HostInstaller(config)
-    installer.uninstall_chrome_host()
-    installer.uninstall_firefox_host()
-    print(f"  ✅ Browser integration removed\n")
-
-
 def launch_gui(config: ConfigManager):
     """Launch the GUI application."""
     from src.ui.main_window import MainWindow
@@ -225,23 +179,18 @@ def launch_gui(config: ConfigManager):
 
 
 async def run_daemon(config: ConfigManager):
-    """Run as background daemon service."""
+    """Run as background daemon service (traffic monitor only)."""
     from src.network.traffic_monitor import TrafficMonitor
     from src.core.download_engine import DownloadEngine
-    from src.browser_extension.native_host import NativeMessagingServer
 
     logger = logging.getLogger("fdm.daemon")
     logger.info("Starting FDM daemon...")
 
     engine = DownloadEngine(config)
     monitor = TrafficMonitor(config, engine)
-    native_server = NativeMessagingServer(config, engine)
 
-    # Start all services
-    await asyncio.gather(
-        monitor.start(),
-        native_server.start(),
-    )
+    # Start traffic monitor
+    await monitor.start()
 
 
 def main():
@@ -272,13 +221,7 @@ def main():
 
     # Route to appropriate mode
     try:
-        if args.install:
-            asyncio.run(install_browser_integration(config))
-
-        elif args.uninstall:
-            asyncio.run(uninstall_browser_integration(config))
-
-        elif args.url:
+        if args.url:
             asyncio.run(download_url_cli(args.url, config, args))
 
         elif args.video:

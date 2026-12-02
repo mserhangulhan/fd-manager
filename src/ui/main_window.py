@@ -1468,7 +1468,7 @@ class MainWindow(ctk.CTk):
             # Respect clipboard monitor config
             clipboard_enabled = True
             if hasattr(self.config, "get"):
-                clipboard_enabled = self.config.get("browser_integration.clipboard_monitor_enabled", True)
+                clipboard_enabled = self.config.get("general.clipboard_monitor_enabled", True)
             if clipboard_enabled:
                 try:
                     clip = self.clipboard_get().strip()
