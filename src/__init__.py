@@ -5,6 +5,6 @@ with video capture support for YouTube and 1000+ sites.
 Copyright (c) 2024-2026. Licensed under GPLv3.
 """
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 __author__ = "FDM Project"
 __license__ = "GPLv3"

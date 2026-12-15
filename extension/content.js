@@ -30,7 +30,7 @@
       if (resp && resp.ok) {
         label = "✓ FD-Manager'a gönderildi";
       } else if (resp && resp.error) {
-        label = "⚠ " + resp.error;
+        label = "⚠ " + String(resp.error).slice(0, 60);
       }
       btn.textContent = label;
       btn.disabled = true;
