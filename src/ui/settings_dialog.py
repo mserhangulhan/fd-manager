@@ -122,6 +122,7 @@ class SettingsDialog(ctk.CTkToplevel):
         self._tv_compat_var     = tk.BooleanVar(
             value=bool(config.get("video.tv_compatible", True))
             if hasattr(config, "get") else getattr(config, "tv_compatible", True))
+        self._browser_choice_var = tk.StringVar(value="Chrome")
         self._excl_patterns_var = tk.StringVar(value=getattr(config, "exclusion_patterns", "*.tmp\n*.part"))
 
         self._ext_vars: dict[str, tk.BooleanVar] = {}
@@ -147,11 +148,12 @@ class SettingsDialog(ctk.CTkToplevel):
         self._tab_video       = tr("video", self._lang)
         self._tab_scheduler   = tr("scheduler_tab", self._lang)
         self._tab_smart       = tr("smart_resume", self._lang)
+        self._tab_browser     = tr("browser_tab", self._lang)
         self._tab_about       = tr("about_tab", self._lang)
 
         for tab_name in [self._tab_general, self._tab_downloads, self._tab_network,
                          self._tab_file_types, self._tab_video, self._tab_scheduler,
-                         self._tab_smart, self._tab_about]:
+                         self._tab_smart, self._tab_browser, self._tab_about]:
             self._tabs.add(tab_name)
 
         self._build_general_tab()
@@ -161,6 +163,7 @@ class SettingsDialog(ctk.CTkToplevel):
         self._build_video_tab()
         self._build_scheduler_tab()
         self._build_smart_resume_tab()
+        self._build_browser_tab()
         self._build_about_tab()
 
         # Select initial tab if requested
@@ -173,6 +176,7 @@ class SettingsDialog(ctk.CTkToplevel):
                 "video": self._tab_video,
                 "scheduler": self._tab_scheduler,
                 "smart_resume": self._tab_smart,
+                "browser": self._tab_browser,
                 "about": self._tab_about,
             }
             tab_name = tab_map.get(self._initial_tab)
@@ -770,6 +774,83 @@ class SettingsDialog(ctk.CTkToplevel):
     # ------------------------------------------------------------------
     # About Tab
     # ------------------------------------------------------------------
+
+    # ------------------------------------------------------------------
+    # Browser Tab
+    # ------------------------------------------------------------------
+
+    def _build_browser_tab(self):
+        frame = self._tab(self._tabs, self._tab_browser)
+        sf = self._scrollable(frame)
+        r = 0
+
+        self._section(sf, tr("browser_tab", self._lang), r); r += 1
+
+        btn_row = ctk.CTkFrame(sf, fg_color="transparent")
+        btn_row.grid(row=r, column=0, columnspan=2, sticky="w", padx=4, pady=4)
+        ctk.CTkButton(
+            btn_row, text=tr("browser_install", self._lang),
+            fg_color="#2ecc71", hover_color="#27ae60", text_color="white",
+            command=self._install_browser_extension,
+        ).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            btn_row, text=tr("browser_uninstall", self._lang),
+            command=self._uninstall_browser_extension,
+        ).pack(side="left")
+        r += 1
+
+        menu = ctk.CTkOptionMenu(
+            sf, variable=self._browser_choice_var,
+            values=["Chrome", "Opera", "Firefox"], width=200,
+            command=lambda _value: self._update_browser_steps(),
+        )
+        self._row(sf, tr("browser_choose", self._lang), menu, r); r += 1
+
+        self._browser_steps = ctk.CTkTextbox(sf, height=320, wrap="word")
+        self._browser_steps.grid(
+            row=r, column=0, columnspan=2, sticky="ew", padx=4, pady=4)
+        r += 1
+
+        self._update_browser_steps()
+
+    def _update_browser_steps(self):
+        key = {
+            "Chrome": "browser_steps_chrome",
+            "Opera": "browser_steps_opera",
+            "Firefox": "browser_steps_firefox",
+        }.get(self._browser_choice_var.get(), "browser_steps_chrome")
+        self._browser_steps.configure(state="normal")
+        self._browser_steps.delete("1.0", "end")
+        self._browser_steps.insert("1.0", tr(key, self._lang))
+        self._browser_steps.configure(state="disabled")
+
+    def _install_browser_extension(self):
+        from tkinter import messagebox
+
+        try:
+            from src.browser.installer import install
+            install()
+        except Exception as exc:
+            messagebox.showerror(
+                tr("browser_tab", self._lang), str(exc), parent=self)
+            return
+        messagebox.showinfo(
+            tr("browser_tab", self._lang),
+            tr("browser_installed", self._lang), parent=self)
+
+    def _uninstall_browser_extension(self):
+        from tkinter import messagebox
+
+        try:
+            from src.browser.installer import uninstall
+            uninstall()
+        except Exception as exc:
+            messagebox.showerror(
+                tr("browser_tab", self._lang), str(exc), parent=self)
+            return
+        messagebox.showinfo(
+            tr("browser_tab", self._lang),
+            tr("browser_removed", self._lang), parent=self)
 
     def _build_about_tab(self):
         frame = self._tab(self._tabs, self._tab_about)

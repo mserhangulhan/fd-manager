@@ -196,6 +196,23 @@ def launch_gui(config: ConfigManager, initial_url: str = None):
     app.mainloop()
 
 
+def _invoked_as_native_host() -> bool:
+    """Browsers launch the native host with no arguments over stdio pipes."""
+    if len(sys.argv) > 1:
+        return False
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        file_type_pipe = 3
+        return (
+            kernel32.GetFileType(kernel32.GetStdHandle(-10)) == file_type_pipe
+            and kernel32.GetFileType(kernel32.GetStdHandle(-11)) == file_type_pipe
+        )
+    except Exception:
+        return False
+
+
 async def run_daemon(config: ConfigManager):
     """Run as background daemon service (traffic monitor only)."""
     from src.network.traffic_monitor import TrafficMonitor
@@ -216,7 +233,8 @@ def main():
     args = parse_arguments()
 
     # Native host must run before logging setup: stdout is the protocol pipe.
-    if args.native_host:
+    # Browsers launch the host with no arguments, so also detect stdio pipes.
+    if args.native_host or _invoked_as_native_host():
         from src.browser.host import run as host_run
         sys.exit(host_run())
 

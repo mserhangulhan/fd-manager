@@ -1,0 +1,19 @@
+{
+  "manifest_version": 2,
+  "name": "FD-Manager Video Capture",
+  "version": "1.0.0",
+  "description": "Videoların üzerinde indir butonu gösterir; tıklayınca FD-Manager ile indirir.",
+  "browser_specific_settings": {
+    "gecko": { "id": "fdmanager@fdmanager.local" }
+  },
+  "permissions": ["nativeMessaging", "<all_urls>"],
+  "background": { "scripts": ["background-firefox.js"] },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": { "default_title": "FD-Manager: videoyu yakala" }
+}

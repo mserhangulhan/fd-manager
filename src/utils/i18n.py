@@ -155,6 +155,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "smart_resume_max_retries": "Max retries per segment:",
         # Settings tab labels
         "about_tab": "About",
+        "browser_tab": "Browser",
+        "browser_choose": "Browser:",
+        "browser_install": "Install Extension",
+        "browser_uninstall": "Uninstall Extension",
+        "browser_installed": "Extension registered. Now load it in your browser using the steps below.",
+        "browser_removed": "Browser extension registration removed.",
+        "browser_steps_chrome": "Google Chrome\n\n1. Click \"Install Extension\" above.\n2. Open chrome://extensions and enable Developer mode (top right).\n3. Click \"Load unpacked\" and select:\n%LOCALAPPDATA%\\FDManager\\extension\n4. Open any video page: a green download button appears on the player.",
+        "browser_steps_opera": "Opera\n\n1. Click \"Install Extension\" above.\n2. Open opera://extensions and enable Developer mode.\n3. Click \"Load unpacked\" and select:\n%LOCALAPPDATA%\\FDManager\\extension\n4. Open any video page: a green download button appears on the player.",
+        "browser_steps_firefox": "Mozilla Firefox\n\n1. Click \"Install Extension\" above.\n2. Open about:debugging, then \"This Firefox\".\n3. Click \"Load Temporary Add-on\" and select:\n%LOCALAPPDATA%\\FDManager\\extension-firefox\\manifest.json\n4. Open any video page: a green download button appears on the player.\n\nImportant: temporary add-ons are removed when Firefox restarts. Permanent installation requires signing by Mozilla (addons.mozilla.org); the Developer Edition / ESR can allow unsigned extensions instead.",
     },
     "Turkish": {
         # MainWindow
@@ -305,6 +314,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "smart_resume_max_retries": "Segment başına max yeniden deneme:",
         # Settings tab labels
         "about_tab": "Hakkında",
+        "browser_tab": "Tarayıcı",
+        "browser_choose": "Tarayıcı:",
+        "browser_install": "Eklentiyi Kur",
+        "browser_uninstall": "Eklentiyi Kaldır",
+        "browser_installed": "Eklenti kaydedildi. Şimdi aşağıdaki adımlarla tarayıcınızda yükleyin.",
+        "browser_removed": "Tarayıcı eklenti kaydı kaldırıldı.",
+        "browser_steps_chrome": "Google Chrome\n\n1. Yukarıdaki \"Eklentiyi Kur\" düğmesine basın.\n2. chrome://extensions adresini açın ve sağ üstten Geliştirici modunu etkinleştirin.\n3. \"Paketlenmemiş öğe yükle\"ye tıklayıp şu klasörü seçin:\n%LOCALAPPDATA%\\FDManager\\extension\n4. Bir video sayfası açın: oynatıcının üzerinde yeşil indirme düğmesi belirir.",
+        "browser_steps_opera": "Opera\n\n1. Yukarıdaki \"Eklentiyi Kur\" düğmesine basın.\n2. opera://extensions adresini açın ve Geliştirici modunu etkinleştirin.\n3. \"Paketlenmemiş öğe yükle\"ye tıklayıp şu klasörü seçin:\n%LOCALAPPDATA%\\FDManager\\extension\n4. Bir video sayfası açın: oynatıcının üzerinde yeşil indirme düğmesi belirir.",
+        "browser_steps_firefox": "Mozilla Firefox\n\n1. Yukarıdaki \"Eklentiyi Kur\" düğmesine basın.\n2. about:debugging adresini açın, ardından \"Bu Firefox\"a tıklayın.\n3. \"Geçici eklenti yükle\"ye tıklayıp şu dosyayı seçin:\n%LOCALAPPDATA%\\FDManager\\extension-firefox\\manifest.json\n4. Bir video sayfası açın: oynatıcının üzerinde yeşil indirme düğmesi belirir.\n\nÖnemli: Geçici eklentiler Firefox yeniden başlatılınca silinir. Kalıcı kurulum için eklentinin Mozilla tarafından imzalanması gerekir (addons.mozilla.org); Developer Edition / ESR sürümleri imzasız eklentilere de izin verebilir.",
     }
 }
 

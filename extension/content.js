@@ -25,7 +25,7 @@
       title: document.title,
       kind: media.tagName.toLowerCase(),
     };
-    chrome.runtime.sendMessage(payload, function (resp) {
+    function handleReply(resp) {
       var label = "⬇ İndir";
       if (resp && resp.ok) {
         label = "✓ FD-Manager'a gönderildi";
@@ -38,7 +38,12 @@
         btn.textContent = "⬇ İndir";
         btn.disabled = false;
       }, 2500);
-    });
+    }
+    var runtime = window.browser || window.chrome;
+    var maybePromise = runtime.sendMessage(payload, handleReply);
+    if (maybePromise && typeof maybePromise.then === "function") {
+      maybePromise.then(handleReply, function () {});
+    }
   }
 
   function attachButton(media) {
