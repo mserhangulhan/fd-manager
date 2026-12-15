@@ -149,9 +149,9 @@ class MainWindow(ctk.CTk):
         self.geometry(f"{self.WIN_WIDTH}x{self.WIN_HEIGHT}")
         self.minsize(self.MIN_WIDTH, self.MIN_HEIGHT)
 
-        # Try to set a window icon if one exists next to the package
-        icon_path = Path(__file__).parent.parent.parent / "assets" / "icon.ico"
-        if icon_path.exists():
+        # Try to set a window icon (same artwork as exe/tray icon)
+        icon_path = self._app_icon_path("fdm_icon.ico")
+        if icon_path is not None:
             try:
                 self.iconbitmap(str(icon_path))
             except Exception:
@@ -767,6 +767,21 @@ class MainWindow(ctk.CTk):
     # Tray
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _app_icon_path(filename: str = "fdm_icon.ico") -> Optional[Path]:
+        """Locate an app icon file in dev or PyInstaller (frozen) mode."""
+        candidates = []
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "assets" / filename)
+        candidates.append(
+            Path(__file__).resolve().parent.parent.parent / "assets" / filename
+        )
+        for path in candidates:
+            if path.exists():
+                return path
+        return None
+
     def setup_tray(self):
         """Set up system tray icon if pystray is available."""
         if not _TRAY_AVAILABLE:
@@ -789,7 +804,19 @@ class MainWindow(ctk.CTk):
             self._tray_icon = None
 
     def _make_tray_icon(self):
-        """Create a simple coloured tray icon."""
+        """Use the application icon (same as exe/window) for the tray."""
+        for name in ("fdm_icon.ico", "icon.png", "icon_128.png"):
+            icon_path = self._app_icon_path(name)
+            if icon_path is None:
+                continue
+            try:
+                with PILImage.open(icon_path) as img:
+                    resample = getattr(PILImage, "Resampling", PILImage).LANCZOS
+                    return img.convert("RGBA").resize((64, 64), resample)
+            except Exception:
+                continue
+
+        # Fallback: simple coloured icon if no icon file is available.
         size = 64
         img  = PILImage.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
