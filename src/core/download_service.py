@@ -88,6 +88,7 @@ class DownloadManagerService:
         audio_codec: str = "mp3",
         audio_language: str = None,
         format_id: str = None,
+        speed: float = None,
         subtitles: list = None,
         embed_subtitles: bool = None,
         save_subtitles_separate: bool = None,
@@ -130,7 +131,7 @@ class DownloadManagerService:
                 asyncio.run_coroutine_threadsafe(
                     self._start_video_download(
                         task_id, url, out_dir, format_id, quality, audio_only, audio_codec, audio_language,
-                        subtitles, embed_subtitles, save_subtitles_separate
+                        subtitles, embed_subtitles, save_subtitles_separate, speed=speed
                     ),
                     self.loop
                 )
@@ -199,6 +200,7 @@ class DownloadManagerService:
         embed_subtitles: bool = None,
         save_subtitles_separate: bool = None,
         output_template: str = None,
+        speed: float = None,
     ):
         wrapper = self.tasks.get(wrapper_id)
         if not wrapper:
@@ -246,6 +248,21 @@ class DownloadManagerService:
                 elif audio_only:
                     parts.append(audio_codec)
                 output_template = "_".join(parts) + ".%(ext)s"
+            # Prefer / force TV-compatible H.264+AAC output when configured
+            tv_compatible = True
+            if hasattr(self.config, "get"):
+                tv_compatible = bool(self.config.get("video.tv_compatible", True))
+            # Resolve playback speed (1.0 = unchanged)
+            speed_val = speed
+            if speed_val is None:
+                speed_val = 1.0
+                if hasattr(self.config, "get"):
+                    try:
+                        speed_val = float(self.config.get("video.speed", 1.0) or 1.0)
+                    except (TypeError, ValueError):
+                        speed_val = 1.0
+            if not (0.5 <= speed_val <= 2.0):
+                speed_val = 1.0
             res = await self.video_downloader.download(
                 url=url,
                 output_dir=out_dir,
@@ -260,6 +277,8 @@ class DownloadManagerService:
                 save_subtitles_separate=save_subtitles_separate,
                 on_progress=on_video_progress,
                 output_template=output_template,
+                tv_compatible=tv_compatible,
+                speed=speed_val,
             )
             wrapper.filename = res.output_path.name
             wrapper.save_path = str(res.output_path)

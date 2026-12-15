@@ -96,6 +96,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "subtitle_languages": ["en"],
         "merge_video_audio": True,
         "output_format": "mp4",               # "mp4" | "mkv"
+        "tv_compatible": True,                # prefer/force H.264 + AAC for TVs
+        "speed": 1.0,                         # playback speed (0.5 - 2.0)
     },
     "ui": {
         "theme": "dark",                     # "dark" | "light" | "system"

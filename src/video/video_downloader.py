@@ -97,6 +97,8 @@ class VideoDownloader:
         embed_metadata: bool = True,
         on_progress: Optional[Callable[[dict], None]] = None,
         output_template: Optional[str] = None,
+        tv_compatible: bool = False,
+        speed: float = 1.0,
     ) -> VideoDownloadResult:
         """
         Download a single video.
@@ -125,6 +127,13 @@ class VideoDownloader:
             Embed title, uploader, etc. via FFmpegMetadata.
         on_progress:
             Callable invoked with yt-dlp progress dicts during download.
+        tv_compatible:
+            Prefer H.264/AAC sources and re-encode VP9/AV1 streams so the
+            result plays on TVs and other strict hardware players.
+        speed:
+            Playback speed multiplier (0.5 - 2.0). ``1.5`` makes the file
+            play 1.5x faster with the audio pitch preserved. Applied in the
+            same FFmpeg pass as *tv_compatible* when both are active.
 
         Returns
         -------
@@ -155,11 +164,23 @@ class VideoDownloader:
             on_progress=on_progress,
             completed=completed,
             output_template=output_template,
+            tv_compatible=tv_compatible,
         )
 
         info = await self._run_in_executor(self._do_download, url, opts)
 
         result = self._build_result(info, completed, output_dir)
+        if speed != 1.0 or (tv_compatible and not audio_only):
+            result.output_path = await self._postprocess(
+                result.output_path,
+                speed=speed,
+                tv_compatible=tv_compatible,
+                audio_only=audio_only,
+            )
+            try:
+                result.filesize = result.output_path.stat().st_size
+            except OSError:
+                pass
         if subtitles and embed_subtitles and not save_subtitles_separate:
             self._cleanup_subtitle_files(result.output_path)
         return result
@@ -177,6 +198,8 @@ class VideoDownloader:
         embed_subtitles: bool = True,
         save_subtitles_separate: bool = True,
         output_template: Optional[str] = None,
+        tv_compatible: bool = False,
+        speed: float = 1.0,
     ) -> list[VideoDownloadResult]:
         """
         Download every video in a playlist.
@@ -218,6 +241,7 @@ class VideoDownloader:
             completed={"list": completed_list},
             is_playlist=True,
             output_template=output_template,
+            tv_compatible=tv_compatible,
         )
 
         if max_items is not None:
@@ -226,7 +250,18 @@ class VideoDownloader:
         all_infos = await self._run_in_executor(self._do_download_playlist, url, opts)
 
         for info in all_infos:
-            results.append(self._build_result(info, {}, output_dir))
+            result = self._build_result(info, {}, output_dir)
+            if speed != 1.0 or tv_compatible:
+                result.output_path = await self._postprocess(
+                    result.output_path,
+                    speed=speed,
+                    tv_compatible=tv_compatible,
+                )
+                try:
+                    result.filesize = result.output_path.stat().st_size
+                except OSError:
+                    pass
+            results.append(result)
 
         return results
 
@@ -252,6 +287,7 @@ class VideoDownloader:
         embed_subtitles: bool = True,
         save_subtitles_separate: bool = True,
         output_template: Optional[str] = None,
+        tv_compatible: bool = False,
     ) -> dict:
         """Assemble the yt-dlp options dictionary."""
 
@@ -264,7 +300,9 @@ class VideoDownloader:
         elif format_id:
             fmt = format_id
         else:
-            fmt = self._quality_to_format(quality, audio_language=audio_language)
+            fmt = self._quality_to_format(
+                quality, audio_language=audio_language, tv_compatible=tv_compatible
+            )
 
         # ---- output template -----------------------------------------
         if output_template:
@@ -335,9 +373,18 @@ class VideoDownloader:
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def _quality_to_format(quality: str, audio_language: Optional[str] = None) -> str:
+    def _quality_to_format(
+        quality: str,
+        audio_language: Optional[str] = None,
+        tv_compatible: bool = False,
+    ) -> str:
         """
         Map a human-readable quality label to a yt-dlp format selector.
+
+        When *tv_compatible* is set, an H.264 (avc1) + AAC (mp4a) variant is
+        preferred so the merged file plays on TVs and other strict hardware
+        players.  The regular selector is kept as a fallback for sites that
+        do not offer such a variant.
 
         Unknown labels fall back to ``"bestvideo+bestaudio/best"``.
         """
@@ -350,6 +397,17 @@ class VideoDownloader:
                 return base_fmt.replace("bestaudio", f"({audio_spec})")
             else:
                 return f"{base_fmt}+({audio_spec})"
+        if tv_compatible:
+            preferred = (
+                base_fmt
+                .replace("bestvideo", "bestvideo[vcodec^=avc1]")
+                .replace("worstvideo", "worstvideo[vcodec^=avc1]")
+                .replace("bestaudio", "bestaudio[acodec^=mp4a]")
+                .replace("worstaudio", "worstaudio[acodec^=mp4a]")
+            )
+            if preferred != base_fmt:
+                # base_fmt already carries its own fallback chain (e.g. "/best")
+                return preferred
         return base_fmt
 
     # ------------------------------------------------------------------ #
@@ -428,6 +486,144 @@ class VideoDownloader:
                         pass
         except Exception:
             pass
+
+    # ------------------------------------------------------------------ #
+
+    async def _postprocess(
+        self,
+        output_path: Path,
+        speed: float = 1.0,
+        tv_compatible: bool = False,
+        audio_only: bool = False,
+    ) -> Path:
+        """Re-encode *output_path* for TV compatibility and/or playback speed.
+
+        * Sets ``setpts=PTS/speed`` on the video and ``atempo=speed`` on the
+          audio so the file plays *speed* times faster with pitch preserved.
+        * When *tv_compatible* is set, VP9/AV1 sources are converted to
+          H.264 High profile / 8-bit 4:2:0 with AAC-LC audio so they play on
+          TVs and other strict hardware players.
+        * Both changes are applied in a single FFmpeg pass. If nothing needs
+          to change, the file is returned untouched.
+        """
+        from src.video.ffmpeg_wrapper import FFmpegWrapper
+
+        ffmpeg_path = None
+        if hasattr(self._config, "get"):
+            try:
+                candidate = self._config.get("video.ffmpeg_path", None)
+                if candidate and candidate != "auto":
+                    ffmpeg_path = candidate
+            except Exception:
+                pass
+
+        wrapper = FFmpegWrapper(ffmpeg_path=ffmpeg_path)
+
+        try:
+            info = await wrapper.get_media_info(output_path)
+        except Exception:
+            logger.warning(
+                "Post-processing probe failed for %s; keeping original file",
+                output_path, exc_info=True,
+            )
+            return output_path
+
+        vcodec = (info.get("codec") or "").lower()
+        acodec = (info.get("audio_codec") or "").lower()
+        height = info.get("height") or 0
+        fps = float(info.get("fps") or 0)
+
+        speed_changed = abs(float(speed) - 1.0) > 1e-3
+        already_tv = vcodec == "h264" and acodec in ("aac", "")
+        needs_reencode = speed_changed or (
+            tv_compatible and not audio_only and not already_tv
+        )
+        if not needs_reencode:
+            return output_path
+
+        if height > 1080:
+            level = "5.1"
+        elif height > 720:
+            level = "4.1"
+        else:
+            level = "3.1"
+
+        logger.info(
+            "Post-processing %s (speed=%.2fx, video=%s, audio=%s)",
+            output_path.name, speed, vcodec or "?", acodec or "?",
+        )
+
+        options: dict[str, str] = {}
+        if audio_only:
+            suffix = output_path.suffix.lower()
+            if suffix == ".mp3":
+                options["-c:a"] = "libmp3lame"
+            elif suffix == ".wav":
+                options["-c:a"] = "pcm_s16le"
+            else:
+                options["-c:a"] = "aac"
+            if speed_changed:
+                options["-af"] = f"atempo={speed}"
+            if options["-c:a"] != "pcm_s16le":
+                options["-b:a"] = "192k"
+        else:
+            if speed_changed:
+                # Keep the source frame rate so the H.264 level stays valid;
+                # setpts compresses the timeline, fps drops the surplus frames.
+                vf = f"setpts=PTS/{speed}"
+                if fps > 0:
+                    vf += f",fps={fps:.6g}"
+                options["-vf"] = vf
+                if acodec:
+                    options["-af"] = f"atempo={speed}"
+            options.update({
+                "-c:v": "libx264",
+                "-profile:v": "high",
+                "-level": level,
+                "-pix_fmt": "yuv420p",
+                "-preset": "medium",
+                "-crf": "20",
+                "-c:a": "aac",
+                "-profile:a": "aac_low",
+                "-ar": "48000",
+                "-ac": "2",
+                "-b:a": "192k",
+                "-movflags": "+faststart",
+            })
+
+        if audio_only:
+            final_path = output_path
+            tmp_path = output_path.with_name(
+                output_path.stem + ".speed.tmp" + output_path.suffix
+            )
+        else:
+            final_path = output_path.with_suffix(".mp4")
+            tmp_path = output_path.with_name(output_path.stem + ".speed.tmp.mp4")
+
+        try:
+            await wrapper.convert(output_path, tmp_path, options=options)
+        except Exception:
+            logger.warning(
+                "Post-processing re-encode failed for %s; keeping original file",
+                output_path, exc_info=True,
+            )
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+            return output_path
+
+        try:
+            if final_path != output_path:
+                output_path.unlink()
+            os.replace(tmp_path, final_path)
+        except OSError:
+            logger.warning(
+                "Post-processing: could not replace %s", output_path, exc_info=True,
+            )
+            return tmp_path
+
+        return final_path
 
     @staticmethod
     def _build_result(

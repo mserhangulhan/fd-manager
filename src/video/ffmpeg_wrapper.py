@@ -319,10 +319,21 @@ class FFmpegWrapper:
         video_stream = next((s for s in streams if s.get("codec_type") == "video"), {})
         audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), {})
 
+        def _parse_fps(value) -> float:
+            try:
+                num, den = str(value).split("/")
+                den_f = float(den)
+                return float(num) / den_f if den_f else 0.0
+            except (TypeError, ValueError):
+                return 0.0
+
         return {
             "duration": float(fmt.get("duration") or video_stream.get("duration") or 0),
             "width": video_stream.get("width"),
             "height": video_stream.get("height"),
+            "fps": _parse_fps(
+                video_stream.get("avg_frame_rate") or video_stream.get("r_frame_rate")
+            ),
             "codec": video_stream.get("codec_name"),
             "audio_codec": audio_stream.get("codec_name"),
             "bitrate": int(fmt.get("bit_rate") or 0),

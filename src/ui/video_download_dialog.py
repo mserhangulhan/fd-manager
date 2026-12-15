@@ -51,6 +51,16 @@ class VideoDownloadDialog(ctk.CTkToplevel):
         self._loading    = False
 
         self._audio_only_var  = tk.BooleanVar(value=False)
+        speed_default = 1.0
+        if hasattr(config, "get"):
+            try:
+                speed_default = float(config.get("video.speed", 1.0) or 1.0)
+            except (TypeError, ValueError):
+                speed_default = 1.0
+        speed_choice = f"{speed_default:g}"
+        if speed_choice not in ("0.5", "0.75", "1", "1.25", "1.5", "2"):
+            speed_choice = "1"
+        self._speed_var       = tk.StringVar(value=speed_choice)
         self._save_dir_var    = tk.StringVar(
             value=str(getattr(config, "default_download_dir",
                               Path.home() / "Downloads")))
@@ -229,6 +239,14 @@ class VideoDownloadDialog(ctk.CTkToplevel):
         ctk.CTkButton(save_frame, text="Browse", width=70, height=32,
                       command=self._browse_folder).grid(
             row=0, column=2, padx=(6, 0))
+
+        ctk.CTkLabel(save_frame, text="Speed (x):",
+                     font=ctk.CTkFont(size=12)).grid(
+            row=1, column=0, padx=(0, 6), pady=(8, 0), sticky="w")
+        ctk.CTkOptionMenu(save_frame, variable=self._speed_var,
+                          values=["0.5", "0.75", "1", "1.25", "1.5", "2"],
+                          width=110).grid(
+            row=1, column=1, pady=(8, 0), sticky="w")
 
         # ---- Buttons -----------------------------------------------
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -435,6 +453,7 @@ class VideoDownloadDialog(ctk.CTkToplevel):
             "is_video":   True,
             "audio_only": audio,
             "format_id":  fmt_id,
+            "speed":      float(self._speed_var.get()),
             "subtitles":  subs,
             "embed_subtitles": embed_subtitles,
             "save_subtitles_separate": save_subtitles_separate,

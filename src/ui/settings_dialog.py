@@ -106,9 +106,22 @@ class SettingsDialog(ctk.CTkToplevel):
         self._ssl_var           = tk.BooleanVar(value=getattr(config, "ssl_verify", True))
         self._vid_quality_var   = tk.StringVar(value=getattr(config, "video_quality", "best"))
         self._vid_format_var    = tk.StringVar(value=getattr(config, "video_format", "mp4"))
+        speed_val = (config.get("video.speed", 1.0)
+                     if hasattr(config, "get") else getattr(config, "speed", 1.0))
+        try:
+            speed_val = float(speed_val)
+        except (TypeError, ValueError):
+            speed_val = 1.0
+        speed_choice = f"{speed_val:g}"
+        self._vid_speed_var = tk.StringVar(
+            value=speed_choice if speed_choice in ("0.5", "0.75", "1", "1.25", "1.5", "2")
+            else "1")
         self._ffmpeg_path_var   = tk.StringVar(value=getattr(config, "ffmpeg_path", "ffmpeg"))
         self._embed_meta_var    = tk.BooleanVar(value=getattr(config, "embed_metadata", True))
         self._embed_thumb_var   = tk.BooleanVar(value=getattr(config, "embed_thumbnail", False))
+        self._tv_compat_var     = tk.BooleanVar(
+            value=bool(config.get("video.tv_compatible", True))
+            if hasattr(config, "get") else getattr(config, "tv_compatible", True))
         self._excl_patterns_var = tk.StringVar(value=getattr(config, "exclusion_patterns", "*.tmp\n*.part"))
 
         self._ext_vars: dict[str, tk.BooleanVar] = {}
@@ -488,6 +501,12 @@ class SettingsDialog(ctk.CTkToplevel):
                                      width=140)
         self._row(sf, "Preferred format", fmt_menu, r); r += 1
 
+        speed_menu = ctk.CTkOptionMenu(
+            sf, variable=self._vid_speed_var,
+            values=["0.5", "0.75", "1", "1.25", "1.5", "2"], width=140,
+        )
+        self._row(sf, "Playback speed (x)", speed_menu, r); r += 1
+
         self._section(sf, "FFmpeg", r); r += 1
 
         ffmpeg_frame = ctk.CTkFrame(sf, fg_color="transparent")
@@ -515,6 +534,24 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkCheckBox(sf, text="Embed thumbnail in audio files",
                         variable=self._embed_thumb_var).grid(
             row=r, column=0, columnspan=2, sticky="w", padx=4, pady=4)
+        r += 1
+
+        self._section(sf, "Compatibility", r); r += 1
+
+        ctk.CTkCheckBox(
+            sf,
+            text="TV compatible (H.264 + AAC) - plays on TVs via USB",
+            variable=self._tv_compat_var,
+        ).grid(row=r, column=0, columnspan=2, sticky="w", padx=4, pady=4)
+        r += 1
+
+        ctk.CTkLabel(
+            sf,
+            text="Prefers H.264/AAC source; re-encodes VP9/AV1 videos when needed.",
+            font=ctk.CTkFont(size=11),
+            text_color=("gray40", "gray60"),
+            justify="left",
+        ).grid(row=r, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4))
         r += 1
 
         self._section(sf, tr("subtitles", self._lang), r); r += 1
@@ -869,6 +906,11 @@ class SettingsDialog(ctk.CTkToplevel):
             cfg.set("video.embed_subtitles", self._sub_embed_var.get())
             cfg.set("video.save_subtitles_separate", self._sub_separate_var.get())
             cfg.set("video.subtitle_languages", [c for c, v in self._sub_vars2.items() if v.get()])
+            cfg.set("video.tv_compatible", self._tv_compat_var.get())
+            try:
+                cfg.set("video.speed", float(self._vid_speed_var.get()))
+            except ValueError:
+                cfg.set("video.speed", 1.0)
 
         # Smart Resume - save to new config structure
         if hasattr(cfg, "set"):
