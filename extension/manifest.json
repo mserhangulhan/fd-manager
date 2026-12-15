@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "FD-Manager Video Capture",
+  "version": "1.0.0",
+  "description": "Videoların üzerinde indir butonu gösterir; tıklayınca FD-Manager ile indirir.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1YvHEd5FvlTjpMbl4CeSnriIPVUkayQl6O0RTM+vI48YXdIvkYyAz2J+hsOrs1Ip3PkXKSwCa5xsvXyiF59nf3GJfWYFhPMJ/CTDK+9fUlJwt6UujeVxakgWqgMp3WtJAyQ2gK6l182s/1eIdU+l3r/9PF9j4r+GFuQ4YpQpDzF0E0N47idgLO1n7CATaokX+x/rvAlL4RbCxxZ+c5LUq/D39lXCve5rgirsFZTCwdrw2R70ihHwhq1mcqsmJdcG/fDCDCMK9nyDdbKSJHC0C6E1NDPgCzd5Wyz68OePxh/Zwx9pW+QXX/r51S3vHGH26Y6cdDgelwdNfQhI0zcASwIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "FD-Manager: videoyu yakala" }
+}

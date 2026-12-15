@@ -49,6 +49,22 @@ def parse_arguments() -> argparse.Namespace:
         "--url", type=str, help="Download a file from URL directly"
     )
     parser.add_argument(
+        "--native-host", action="store_true",
+        help="Run as Chrome native messaging host (browser extension)"
+    )
+    parser.add_argument(
+        "--browser-url", type=str,
+        help="Launch GUI and open video dialog for URL (browser capture)"
+    )
+    parser.add_argument(
+        "--install-browser-extension", action="store_true",
+        help="Install Chrome extension and register native host"
+    )
+    parser.add_argument(
+        "--uninstall-browser-extension", action="store_true",
+        help="Remove Chrome extension registration"
+    )
+    parser.add_argument(
         "--video", type=str, help="Download video from URL"
     )
     parser.add_argument(
@@ -170,11 +186,13 @@ async def download_video_cli(url: str, config: ConfigManager, args: argparse.Nam
     print(f"{'─' * 60}\n")
 
 
-def launch_gui(config: ConfigManager):
+def launch_gui(config: ConfigManager, initial_url: str = None):
     """Launch the GUI application."""
     from src.ui.main_window import MainWindow
 
     app = MainWindow(config)
+    if initial_url:
+        app.after(300, lambda: app.open_video_download_dialog(initial_url))
     app.mainloop()
 
 
@@ -196,6 +214,25 @@ async def run_daemon(config: ConfigManager):
 def main():
     """Application entry point."""
     args = parse_arguments()
+
+    # Native host must run before logging setup: stdout is the protocol pipe.
+    if args.native_host:
+        from src.browser.host import run as host_run
+        sys.exit(host_run())
+
+    if args.install_browser_extension:
+        from src.browser.installer import install
+        ext_dir = install()
+        print("Chrome extension installed to: " + str(ext_dir))
+        print("Open chrome://extensions, enable Developer mode, "
+              "choose 'Load unpacked' and select that folder.")
+        return
+
+    if args.uninstall_browser_extension:
+        from src.browser.installer import uninstall
+        uninstall()
+        print("Browser extension registration removed.")
+        return
 
     # Setup logging
     log_level = logging.DEBUG if args.debug else logging.INFO
@@ -229,6 +266,9 @@ def main():
 
         elif args.daemon:
             asyncio.run(run_daemon(config))
+
+        elif args.browser_url:
+            launch_gui(config, initial_url=args.browser_url)
 
         else:
             # Default: launch GUI

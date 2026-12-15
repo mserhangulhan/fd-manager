@@ -123,6 +123,15 @@ class MainWindow(ctk.CTk):
         # Periodic UI refresh
         self._schedule_refresh()
 
+        # Browser capture listener (Chrome extension -> video dialog)
+        self._browser_listener = None
+        try:
+            from src.browser.listener import BrowserListener
+            self._browser_listener = BrowserListener(self._on_browser_capture)
+            self._browser_listener.start()
+        except Exception:
+            pass
+
         # Clipboard monitoring for auto-detect
         self._last_clipboard = ""
         self._clipboard_popup = None
@@ -598,6 +607,24 @@ class MainWindow(ctk.CTk):
         dlg.grab_set()
         self.wait_window(dlg)
 
+    def _on_browser_capture(self, payload: dict):
+        """Called from the listener thread; hop to the UI thread."""
+        self.after(0, lambda: self.open_video_download_dialog(payload))
+
+    def open_video_download_dialog(self, payload):
+        """Open the video download dialog for a captured URL/payload."""
+        url = payload.get("url") if isinstance(payload, dict) else payload
+        if not url or not str(url).startswith(("http://", "https://")):
+            return
+        try:
+            from src.ui.video_download_dialog import VideoDownloadDialog
+        except ImportError:
+            return
+        self._restore_window()
+        dlg = VideoDownloadDialog(self, self.config, str(url))
+        dlg.lift()
+        dlg.focus_force()
+
     def _on_import_urls(self):
         """Import a list of URLs from a text file and add them to the queue."""
         path = filedialog.askopenfilename(
@@ -844,7 +871,17 @@ class MainWindow(ctk.CTk):
         self._is_closing = True
         if self._tray_icon:
             self._tray_icon.stop()
+        self._stop_browser_listener()
         self.after(0, self.destroy)
+
+    def _stop_browser_listener(self):
+        listener = getattr(self, "_browser_listener", None)
+        if listener is not None:
+            try:
+                listener.stop()
+            except Exception:
+                pass
+            self._browser_listener = None
 
     def _restore_window(self):
         self.deiconify()
@@ -873,6 +910,7 @@ class MainWindow(ctk.CTk):
                     self._tray_icon.stop()
                 except Exception:
                     pass
+            self._stop_browser_listener()
             self.destroy()
 
     # ------------------------------------------------------------------

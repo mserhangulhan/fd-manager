@@ -34,7 +34,7 @@ def build():
         "--icon=assets/fdm_icon.ico",
         # Include data files
         f"--add-data={PROJECT_ROOT / 'config'};config",
-        f"--add-data={PROJECT_ROOT / 'extensions'};extensions",
+        f"--add-data={PROJECT_ROOT / 'extension'};extension",
         f"--add-data={PROJECT_ROOT / 'assets'};assets",
         # Hidden imports
         "--hidden-import=customtkinter",
