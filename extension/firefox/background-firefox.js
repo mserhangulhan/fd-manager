@@ -37,3 +37,31 @@ browser.runtime.onMessage.addListener(function (msg) {
       });
     });
 });
+
+/* HLS/DASH sniffing: watch network requests for .m3u8/.mpd playlists and
+   offer them in the page via the content script banner. */
+var seenStreams = {};
+function streamKind(url) {
+  try {
+    var path = new URL(url).pathname.toLowerCase();
+    if (path.endsWith(".m3u8")) return "hls";
+    if (path.endsWith(".mpd")) return "dash";
+  } catch (e) { /* ignore malformed URLs */ }
+  return null;
+}
+if (browser.webRequest && browser.webRequest.onCompleted) {
+  browser.webRequest.onCompleted.addListener(function (details) {
+    if (!details || details.tabId < 0) return;
+    var kind = streamKind(details.url);
+    if (!kind) return;
+    var key = details.tabId + "|" + details.url;
+    if (seenStreams[key]) return;
+    if (Object.keys(seenStreams).length > 200) seenStreams = {};
+    seenStreams[key] = true;
+    browser.tabs.sendMessage(details.tabId, {
+      type: "fdm-stream-detected",
+      url: details.url,
+      kind: kind,
+    }).catch(function () { /* tab has no content script */ });
+  }, { urls: ["<all_urls>"] });
+}

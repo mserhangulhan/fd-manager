@@ -63,6 +63,8 @@ class SettingsDialog(ctk.CTkToplevel):
         self._startup_var       = tk.BooleanVar(value=bool(_cfg_get("general.start_with_windows", _cfg_get("general.auto_start_on_boot", False))))
         self._tray_var          = tk.BooleanVar(value=bool(_cfg_get("general.minimize_to_tray", True)))
         self._notif_var         = tk.BooleanVar(value=bool(_cfg_get("general.show_notifications", _cfg_get("general.notification_on_complete", True))))
+        _complete_action_val    = str(_cfg_get("general.on_complete_action", "none") or "none").strip().lower()
+        self._on_complete_var   = tk.StringVar(value=_complete_action_val if _complete_action_val in ("none", "shutdown", "sleep", "hibernate") else "none")
         dl_dir = _cfg_get("downloads.default_download_dir", _cfg_get("downloads.default_save_path", str(Path.home() / "Downloads")))
         self._dl_dir_var        = tk.StringVar(value=str(dl_dir))
         self._max_conc_var      = tk.IntVar(value=int(_cfg_get("downloads.max_concurrent_downloads", 4)))
@@ -280,6 +282,18 @@ class SettingsDialog(ctk.CTkToplevel):
                               text="Show notification when download completes",
                               variable=self._notif_var)
         cb3.grid(row=r, column=0, columnspan=2, sticky="w", padx=4, pady=4)
+        r += 1
+
+        complete_menu = ctk.CTkOptionMenu(
+            sf, variable=self._on_complete_var,
+            values=["none", "shutdown", "sleep", "hibernate"], width=180)
+        self._row(sf, tr("on_complete_action", self._lang), complete_menu, r); r += 1
+
+        ctk.CTkLabel(sf, text=tr("on_complete_action_hint", self._lang),
+                     font=ctk.CTkFont(size=11),
+                     text_color=("gray40", "gray70"),
+                     justify="left").grid(
+            row=r, column=0, columnspan=2, sticky="w", padx=4, pady=(0, 4))
 
     def _on_theme_change(self, value):
         ctk.set_appearance_mode(value)
@@ -904,6 +918,7 @@ class SettingsDialog(ctk.CTkToplevel):
         # General
         cfg.language           = lang_val
         cfg.theme              = self._theme_var.get()
+        cfg.on_complete_action = self._on_complete_var.get()
         cfg.start_with_windows = self._startup_var.get()
         cfg.minimize_to_tray   = self._tray_var.get()
         cfg.notifications      = self._notif_var.get()
@@ -915,6 +930,7 @@ class SettingsDialog(ctk.CTkToplevel):
             cfg.set("general.auto_start_on_boot", self._startup_var.get())
             cfg.set("general.minimize_to_tray", self._tray_var.get())
             cfg.set("general.show_notifications", self._notif_var.get())
+            cfg.set("general.on_complete_action", self._on_complete_var.get())
             cfg.set("downloads.default_download_dir", self._dl_dir_var.get())
             cfg.set("downloads.default_save_path", self._dl_dir_var.get())
 

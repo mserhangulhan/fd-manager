@@ -5,6 +5,7 @@
   "use strict";
 
   var BTN_CLASS = "fdm-capture-btn";
+  var runtimeApi = window.browser || window.chrome;
   var scanTimer = null;
 
   function pickUrl(media) {
@@ -17,14 +18,7 @@
     return location.href;
   }
 
-  function sendToApp(media, btn) {
-    var payload = {
-      type: "fdm-download",
-      url: pickUrl(media),
-      pageUrl: location.href,
-      title: document.title,
-      kind: media.tagName.toLowerCase(),
-    };
+  function sendPayload(payload, btn) {
     function handleReply(resp) {
       var label = "⬇ İndir";
       if (resp && resp.ok) {
@@ -39,11 +33,23 @@
         btn.disabled = false;
       }, 2500);
     }
-    var runtime = window.browser || window.chrome;
-    var maybePromise = runtime.sendMessage(payload, handleReply);
+    var maybePromise = runtimeApi.sendMessage(payload, handleReply);
     if (maybePromise && typeof maybePromise.then === "function") {
       maybePromise.then(handleReply, function () {});
     }
+  }
+
+  function sendToApp(media, btn) {
+    sendPayload(
+      {
+        type: "fdm-download",
+        url: pickUrl(media),
+        pageUrl: location.href,
+        title: document.title,
+        kind: media.tagName.toLowerCase(),
+      },
+      btn
+    );
   }
 
   function attachButton(media) {
@@ -84,6 +90,87 @@
       parent.style.position = "relative";
     }
     parent.appendChild(btn);
+  }
+
+  var streamBanner = null;
+  var seenStreamUrls = {};
+
+  function showStreamBanner(msg) {
+    if (!msg || !msg.url || seenStreamUrls[msg.url]) return;
+    seenStreamUrls[msg.url] = true;
+    if (streamBanner) streamBanner.remove();
+
+    var bar = document.createElement("div");
+    bar.id = "fdm-stream-banner";
+    bar.style.cssText = [
+      "position:fixed",
+      "bottom:16px",
+      "right:16px",
+      "z-index:2147483647",
+      "display:flex",
+      "align-items:center",
+      "gap:8px",
+      "background:#1f2937",
+      "color:#fff",
+      "border-radius:10px",
+      "padding:10px 12px",
+      "font:600 13px/1.2 'Segoe UI',Arial,sans-serif",
+      "box-shadow:0 4px 16px rgba(0,0,0,.5)",
+    ].join(";");
+
+    var label = document.createElement("span");
+    label.textContent =
+      "🎬 " + (msg.kind === "dash" ? "DASH (.mpd)" : "HLS (.m3u8)") + " akışı yakalandı";
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "⬇ İndir";
+    btn.style.cssText = [
+      "background:#2ecc71",
+      "color:#fff",
+      "border:none",
+      "border-radius:8px",
+      "padding:7px 12px",
+      "font:600 13px/1.2 'Segoe UI',Arial,sans-serif",
+      "cursor:pointer",
+    ].join(";");
+    btn.addEventListener("click", function () {
+      sendPayload(
+        {
+          type: "fdm-download",
+          url: msg.url,
+          pageUrl: location.href,
+          title: document.title,
+          kind: msg.kind,
+        },
+        btn
+      );
+    });
+
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = [
+      "background:transparent",
+      "color:#fff",
+      "border:none",
+      "font:600 13px/1.2 'Segoe UI',Arial,sans-serif",
+      "cursor:pointer",
+      "padding:4px",
+    ].join(";");
+    closeBtn.addEventListener("click", function () { bar.remove(); });
+
+    bar.appendChild(label);
+    bar.appendChild(btn);
+    bar.appendChild(closeBtn);
+    document.documentElement.appendChild(bar);
+    streamBanner = bar;
+  }
+
+  if (runtimeApi && runtimeApi.onMessage) {
+    runtimeApi.onMessage.addListener(function (msg) {
+      if (msg && msg.type === "fdm-stream-detected") showStreamBanner(msg);
+    });
   }
 
   function scan() {

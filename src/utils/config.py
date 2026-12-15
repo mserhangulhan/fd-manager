@@ -44,6 +44,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "notification_on_complete": True,
         "notification_on_error": True,
         "play_sound_on_complete": False,
+        "on_complete_action": "none",  # none | shutdown | sleep | hibernate
         "sound_file": "",
         "clipboard_monitor_enabled": True,
     },

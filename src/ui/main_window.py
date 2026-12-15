@@ -14,6 +14,7 @@ import sys
 import os
 import re
 from src.utils.i18n import tr
+from src.utils.power import execute_completion_action, windows_is_light_theme
 
 # ---------------------------------------------------------------------------
 # Drag & Drop support (tkinterdnd2)
@@ -82,6 +83,9 @@ class MainWindow(ctk.CTk):
         self._tray_icon = None
         self._tray_thread = None
         self._is_closing = False
+        self._had_active_download = False
+        self._completion_action_done = False
+        self._system_theme_mode = None
         self._download_rows = {}   # task_id -> iid in treeview
         self._loop: Optional[asyncio.AbstractEventLoop] = None
 
@@ -122,6 +126,10 @@ class MainWindow(ctk.CTk):
 
         # Periodic UI refresh
         self._schedule_refresh()
+
+        # Follow Windows light/dark theme when theme == "system"
+        self._sync_theme_to_windows()
+        self._schedule_theme_sync()
 
         # Browser capture listener (Chrome extension -> video dialog)
         self._browser_listener = None
@@ -701,6 +709,7 @@ class MainWindow(ctk.CTk):
                 return
 
             tasks = queue.get_all_tasks()
+            all_tasks = list(tasks)
             cat = self._active_category
 
             # Only tasks matching the active category filter are visible
@@ -762,6 +771,8 @@ class MainWindow(ctk.CTk):
                 text=f"{tr('speed', self._lang)}: {_fmt_speed(total_speed)}")
             self._status_active.configure(text=f"{tr('active', self._lang)}: {active_count}")
             self._status_done.configure(text=f"{tr('completed', self._lang)}: {done_count}")
+
+            self._check_completion_action(all_tasks)
 
             # Show / hide vertical scrollbar based on row count
             row_count = len(self._tree.get_children(""))
@@ -947,6 +958,81 @@ class MainWindow(ctk.CTk):
             except Exception:
                 pass
             self.after(1500, self._schedule_refresh)
+
+    # ------------------------------------------------------------------
+    # Completion action (shutdown / sleep / hibernate when queue drains)
+    # ------------------------------------------------------------------
+
+    _WORKING_STATUSES = ("queued", "connecting", "downloading", "merging", "pending")
+
+    def _check_completion_action(self, tasks):
+        """Fire the configured power action once when a batch finishes.
+
+        "Finished" = we previously saw active work, at least one task is
+        complete, and nothing is working or paused anymore. Checked on all
+        tasks (not just the visible category filter).
+        """
+        try:
+            statuses = [str(getattr(t, "status", "")).lower() for t in tasks]
+        except Exception:
+            return
+        if any(s in self._WORKING_STATUSES for s in statuses):
+            self._had_active_download = True
+            self._completion_action_done = False
+            return
+        if "paused" in statuses:
+            return
+        if not self._had_active_download or self._completion_action_done:
+            return
+        if "complete" not in statuses:
+            self._had_active_download = False
+            return
+
+        if hasattr(self.config, "get"):
+            action = self.config.get("general.on_complete_action", "none")
+        else:
+            action = getattr(self.config, "on_complete_action", "none")
+        action = str(action or "none").strip().lower()
+
+        # Mark done even for "none" so enabling the action later does not
+        # fire for this already-finished batch.
+        self._had_active_download = False
+        self._completion_action_done = True
+        if action == "none" or not execute_completion_action(action):
+            return
+        try:
+            self._status_msg.configure(
+                text=tr("on_complete_action_started", self._lang).format(action=action))
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Windows theme sync (theme == "system")
+    # ------------------------------------------------------------------
+
+    def _schedule_theme_sync(self):
+        if not self._is_closing:
+            self.after(4000, self._schedule_theme_sync)
+            try:
+                self._sync_theme_to_windows()
+            except Exception:
+                pass
+
+    def _sync_theme_to_windows(self):
+        if hasattr(self.config, "get"):
+            theme = self.config.get("general.theme", "dark")
+        else:
+            theme = getattr(self.config, "theme", "dark")
+        if str(theme or "").strip().lower() != "system":
+            self._system_theme_mode = None
+            return
+        is_light = windows_is_light_theme()
+        if is_light is None:
+            return
+        desired = "Light" if is_light else "Dark"
+        if desired != self._system_theme_mode:
+            ctk.set_appearance_mode(desired)
+            self._system_theme_mode = desired
 
     # ------------------------------------------------------------------
     # Toolbar / menu callbacks

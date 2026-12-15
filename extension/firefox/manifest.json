@@ -6,7 +6,7 @@
   "browser_specific_settings": {
     "gecko": { "id": "fdmanager@fdmanager.local" }
   },
-  "permissions": ["nativeMessaging", "<all_urls>"],
+  "permissions": ["nativeMessaging", "webRequest", "<all_urls>"],
   "background": { "scripts": ["background-firefox.js"] },
   "content_scripts": [
     {

@@ -38,3 +38,31 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     });
   return true; // keep the message channel open for the async reply
 });
+
+/* HLS/DASH sniffing: watch network requests for .m3u8/.mpd playlists and
+   offer them in the page via the content script banner. */
+var seenStreams = {};
+function streamKind(url) {
+  try {
+    var path = new URL(url).pathname.toLowerCase();
+    if (path.endsWith(".m3u8")) return "hls";
+    if (path.endsWith(".mpd")) return "dash";
+  } catch (e) { /* ignore malformed URLs */ }
+  return null;
+}
+if (chrome.webRequest && chrome.webRequest.onCompleted) {
+  chrome.webRequest.onCompleted.addListener(function (details) {
+    if (!details || details.tabId < 0) return;
+    var kind = streamKind(details.url);
+    if (!kind) return;
+    var key = details.tabId + "|" + details.url;
+    if (seenStreams[key]) return;
+    if (Object.keys(seenStreams).length > 200) seenStreams = {};
+    seenStreams[key] = true;
+    chrome.tabs.sendMessage(
+      details.tabId,
+      { type: "fdm-stream-detected", url: details.url, kind: kind },
+      function () { void chrome.runtime.lastError; }
+    );
+  }, { urls: ["<all_urls>"] });
+}
