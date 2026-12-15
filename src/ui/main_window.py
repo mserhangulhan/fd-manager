@@ -676,7 +676,14 @@ class MainWindow(ctk.CTk):
             tasks = queue.get_all_tasks()
             cat = self._active_category
 
-            # Remove rows no longer in queue
+            # Only tasks matching the active category filter are visible
+            if cat != "all":
+                tasks = [
+                    t for t in tasks
+                    if getattr(t, "category", "other") == cat
+                ]
+
+            # Remove rows no longer visible (deleted or filtered out)
             existing_ids = set(self._download_rows.keys())
             task_ids = {t.task_id for t in tasks}
             for tid in existing_ids - task_ids:
@@ -691,9 +698,6 @@ class MainWindow(ctk.CTk):
             total_speed  = 0.0
 
             for task in tasks:
-                if cat != "all" and getattr(task, "category", "other") != cat:
-                    continue
-
                 status   = getattr(task, "status", "queued")
                 speed    = getattr(task, "speed_bps", 0.0)
                 progress = getattr(task, "progress_percent", 0.0)
