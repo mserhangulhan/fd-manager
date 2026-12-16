@@ -52,6 +52,44 @@
     );
   }
 
+  /* Only show UI while FD-Manager is running: ask the background script
+     (cached ping) before attaching buttons. Negative answers are cached
+     briefly so the button appears soon after the app is opened. */
+  var appRunningCache = null;
+  function checkAppRunning(cb) {
+    var now = Date.now();
+    if (appRunningCache) {
+      var ttl = appRunningCache.ok ? 10000 : 3000;
+      if (now - appRunningCache.at < ttl) {
+        cb(appRunningCache.ok);
+        return;
+      }
+    }
+    var replied = false;
+    function done(ok) {
+      if (replied) return;
+      replied = true;
+      appRunningCache = { ok: ok, at: Date.now() };
+      cb(ok);
+    }
+    try {
+      var maybePromise = runtimeApi.sendMessage(
+        { type: "fdm-app-status" },
+        function (resp) { done(!!(resp && resp.ok)); }
+      );
+      if (maybePromise && typeof maybePromise.then === "function") {
+        maybePromise.then(
+          function (resp) { done(!!(resp && resp.ok)); },
+          function () { done(false); }
+        );
+      }
+    } catch (e) {
+      done(false);
+      return;
+    }
+    setTimeout(function () { done(false); }, 1200);
+  }
+
   function attachButton(media) {
     if (media.dataset.fdmAttached === "1") return;
     var parent = media.parentElement;
@@ -169,12 +207,20 @@
 
   if (runtimeApi && runtimeApi.onMessage) {
     runtimeApi.onMessage.addListener(function (msg) {
-      if (msg && msg.type === "fdm-stream-detected") showStreamBanner(msg);
+      if (msg && msg.type === "fdm-stream-detected") {
+        checkAppRunning(function (running) {
+          if (running) showStreamBanner(msg);
+        });
+      }
     });
   }
 
   function scan() {
-    document.querySelectorAll("video, audio").forEach(attachButton);
+    if (!document.querySelector("video, audio")) return;
+    checkAppRunning(function (running) {
+      if (!running) return;
+      document.querySelectorAll("video, audio").forEach(attachButton);
+    });
   }
 
   function scheduleScan() {

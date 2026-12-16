@@ -2,8 +2,33 @@
    Fast path: if the FD-Manager app is already running, post the capture
    directly to its localhost listener. Fallback: launch the app through
    the native messaging host (src/browser/host.py). */
+/* App-running check: cached ping to the localhost listener. The content
+   script asks before showing any button/banner, so nothing is injected
+   while FD-Manager is closed. */
+var appStatusCache = { at: 0, ok: false };
+function pingApp() {
+  var now = Date.now();
+  var ttl = appStatusCache.ok ? 10000 : 3000;
+  if (now - appStatusCache.at < ttl) return Promise.resolve(appStatusCache.ok);
+  return fetch("http://127.0.0.1:49621/ping")
+    .then(function (r) { return r.json(); })
+    .then(function (resp) {
+      appStatusCache = { at: Date.now(), ok: !!(resp && resp.ok) };
+      return appStatusCache.ok;
+    })
+    .catch(function () {
+      appStatusCache = { at: Date.now(), ok: false };
+      return false;
+    });
+}
+
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
-  if (!msg || msg.type !== "fdm-download") return;
+  if (!msg) return;
+  if (msg.type === "fdm-app-status") {
+    pingApp().then(function (ok) { sendResponse({ ok: ok }); });
+    return true;
+  }
+  if (msg.type !== "fdm-download") return;
 
   fetch("http://127.0.0.1:49621/download", {
     method: "POST",
@@ -59,10 +84,16 @@ if (chrome.webRequest && chrome.webRequest.onCompleted) {
     if (seenStreams[key]) return;
     if (Object.keys(seenStreams).length > 200) seenStreams = {};
     seenStreams[key] = true;
-    chrome.tabs.sendMessage(
-      details.tabId,
-      { type: "fdm-stream-detected", url: details.url, kind: kind },
-      function () { void chrome.runtime.lastError; }
-    );
+    pingApp().then(function (running) {
+      if (!running) {
+        delete seenStreams[key]; // allow re-detection after the app opens
+        return;
+      }
+      chrome.tabs.sendMessage(
+        details.tabId,
+        { type: "fdm-stream-detected", url: details.url, kind: kind },
+        function () { void chrome.runtime.lastError; }
+      );
+    });
   }, { urls: ["<all_urls>"] });
 }

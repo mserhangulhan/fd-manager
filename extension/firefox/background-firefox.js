@@ -1,8 +1,32 @@
 /* FD-Manager Video Capture — Firefox background script.
    Fast path: post directly to the running app's localhost listener.
    Fallback: launch the app through the native messaging host. */
+/* App-running check: cached ping to the localhost listener. The content
+   script asks before showing any button/banner, so nothing is injected
+   while FD-Manager is closed. */
+var appStatusCache = { at: 0, ok: false };
+function pingApp() {
+  var now = Date.now();
+  var ttl = appStatusCache.ok ? 10000 : 3000;
+  if (now - appStatusCache.at < ttl) return Promise.resolve(appStatusCache.ok);
+  return fetch("http://127.0.0.1:49621/ping")
+    .then(function (r) { return r.json(); })
+    .then(function (resp) {
+      appStatusCache = { at: Date.now(), ok: !!(resp && resp.ok) };
+      return appStatusCache.ok;
+    })
+    .catch(function () {
+      appStatusCache = { at: Date.now(), ok: false };
+      return false;
+    });
+}
+
 browser.runtime.onMessage.addListener(function (msg) {
-  if (!msg || msg.type !== "fdm-download") return undefined;
+  if (!msg) return undefined;
+  if (msg.type === "fdm-app-status") {
+    return pingApp().then(function (ok) { return { ok: ok }; });
+  }
+  if (msg.type !== "fdm-download") return undefined;
 
   return fetch("http://127.0.0.1:49621/download", {
     method: "POST",
@@ -58,10 +82,16 @@ if (browser.webRequest && browser.webRequest.onCompleted) {
     if (seenStreams[key]) return;
     if (Object.keys(seenStreams).length > 200) seenStreams = {};
     seenStreams[key] = true;
-    browser.tabs.sendMessage(details.tabId, {
-      type: "fdm-stream-detected",
-      url: details.url,
-      kind: kind,
-    }).catch(function () { /* tab has no content script */ });
+    pingApp().then(function (running) {
+      if (!running) {
+        delete seenStreams[key]; // allow re-detection after the app opens
+        return;
+      }
+      browser.tabs.sendMessage(details.tabId, {
+        type: "fdm-stream-detected",
+        url: details.url,
+        kind: kind,
+      }).catch(function () { /* tab has no content script */ });
+    });
   }, { urls: ["<all_urls>"] });
 }
